@@ -34,6 +34,35 @@ export default async function gameChecks({ page, vp, fail }) {
   if (box.sq > 1.5) fail(`格子不是正方形（差 ${box.sq.toFixed(1)}px）`);
   if (box.tb > box.h + 1) fail(`工具列超出畫面高度（${Math.round(box.tb)} > ${box.h}）`);
 
+  const safe = await page.evaluate(() => {
+    startLevel(1);
+    $('practice').click();
+    tap(0); tap(0);
+    $('practice').click();
+    return game.hearts===3 && path[0].remove.includes(13);
+  });
+  if (!safe) fail('練習或第一關排除錯誤');
+  if (vp.name==='desktop') {
+    const bad = await page.evaluate(() => {
+      for (let l=1;l<=100;l++) {
+        const p = generatePuzzle(levelSize(l),levelSeed(l));
+        const steps = explain(p.reg.join(''));
+        const correct = i=>p.sol[Math.floor(i/p.n)]===i%p.n;
+        if (steps.filter(s=>s.add!=null).length!==p.n ||
+            steps.some(s=>s.remove.some(correct) || (s.add!=null && !correct(s.add)))) return l;
+      }
+    });
+    if (bad) fail('推理錯誤，關卡 '+bad);
+  }
+
+  const easy = await page.evaluate(() => {
+    $('basic').checked=true;
+    startFree(5);
+    const valid=practice && game.mode==='free' && !path.some(s=>s.title.includes('反證'));
+    $('practice').click();
+    return valid;
+  });
+  if (!easy) fail('基礎練習未排除反證題');
   // 4. 操作：點一下打叉、再點放橡果；放錯扣愛心
   await page.evaluate(() => startLevel(1));
   const ans = await page.evaluate(() => puzzle.sol[0]);
@@ -54,7 +83,14 @@ export default async function gameChecks({ page, vp, fail }) {
   }
 
   // 5. 用提示解完 → 過關並解鎖第 2 關
-  await page.evaluate(() => { for (let k = 0; k < 5; k++) hint(); });
+  const logic = await page.evaluate(() => {
+    const before = game.cells.join();
+    hint();
+    if (!pending || before !== game.cells.join() || !$('hint').textContent) return false;
+    for (let k=0; k<100 && !game.done; k++) hint();
+    return true;
+  });
+  if (!logic) fail('第一次提示必須提供理由且不動盤面');
   const won = await page.evaluate(() => ({ done: game.done, max: progress.maxLevel }));
   if (!won.done || won.max < 2) fail(`過關判定錯誤：${JSON.stringify(won)}`);
 }

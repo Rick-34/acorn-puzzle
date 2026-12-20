@@ -52,6 +52,35 @@
     .num { font-family: 'Fredoka', 'Noto Sans TC', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
+  <style>
+    :root { --pine:#215849; --cream:#fff8e8; --honey:#f6c86a; --rust:#9c321f; }
+    body .top { background:linear-gradient(112deg,#382319,#704529 60%,#55311b); box-shadow:0 3px 12px #57331733; gap:6px }
+    body .brand { margin-right:auto }
+    body .brand small { color:#f0d4a6; letter-spacing:2px }
+    body .top button { min-height:40px; padding:0 12px; border-radius:12px; font-size:14px }
+    body .top .mode { background:#ffffff12; color:var(--cream); border:1px solid #e4cba476 }
+    body .mode[aria-pressed=true] { background:var(--honey); color:var(--walnut-d) }
+    body main { justify-content:safe center }
+    body .hint { color:var(--walnut); font-size:14px; margin:10px 0 0; max-width:var(--bw) }
+    body #board { background:linear-gradient(140deg,#a56b39,#60371d 38%,#462917); box-shadow:0 5px 0 #351d10,0 13px 26px #59342135,inset 0 2px #efbc82 }
+    body .btn-top:not(.mode) { color:var(--pine); background:#e3f1d8 }
+    @media(max-width:360px){ body .top button{padding:0 7px;font-size:12px} body .brand h1{font-size:15px} }
+    @media(max-height:640px){ body main {justify-content:flex-start} }
+  </style>
+  <style>
+    body { --bw:min(calc(100vw - 28px),470px,max(252px,calc(100dvh - 373px))) }
+    body .rules span { background:#f7eddd; color:var(--walnut) }
+    body .tool { box-shadow:0 3px #663c1d20 }
+    body #btn-hint { background:var(--pine);color:white;border-color:var(--pine) }
+    .cell.focus {box-shadow:inset 0 0 0 4px var(--pine);background-image:linear-gradient(#fffc,#fff5)}
+    .cell.reject::after {content:'×';display:grid;place-items:center;position:absolute;inset:0;color:var(--rust);font:bold 24px sans-serif;background:#fffb;z-index:2}
+    #grade {font-size:13px;background:var(--green-l);color:var(--pine);border-radius:9px;padding:4px 8px;vertical-align:middle}
+    body main {justify-content:flex-start;padding-top:clamp(10px,calc((100dvh - 840px)/2),60px)}
+    body .hint.coach {width:var(--bw);text-align:left;background:var(--maple);border-radius:12px;padding:8px 12px;border-left:4px solid var(--pine);font-size:13px}
+    .coach summary {cursor:pointer;color:var(--pine)}
+    .coach strong {color:var(--pine)}
+    @media(max-height:680px) {body .rules{margin:5px 0}body .chip{height:30px;padding:0 7px}body .tool{min-height:46px}}
+  </style>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -97,6 +126,7 @@
       <div class="logo"><svg><use href="#acorn"/></svg></div>
       <div><h1>橡果謎題</h1><small>木質系列</small></div>
     </div>
+    <button class="btn-top mode" id="practice" aria-pressed="false">練習模式</button>
     <button class="btn-top" id="btn-menu" type="button">
       <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
       選關
@@ -182,11 +212,11 @@
     </style>
     <section class="tools" aria-label="工具">
       <button class="tool" id="btn-undo" type="button"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>復原</button>
-      <button class="tool" id="btn-hint" type="button"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.7 17h4.6M12 3v1m6.4 1.6l-.7.7M21 12h-1M4 12H3m3.3-5.7l-.7-.7m2.8 9.9a5 5 0 117.1 0l-.5.5a3.4 3.4 0 00-1 2.4V19a2 2 0 11-4 0v-.5c0-.9-.4-1.8-1-2.4z"/></svg>提示</button>
+      <button class="tool" id="btn-hint" type="button"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.7 17h4.6M12 3v1m6.4 1.6l-.7.7M21 12h-1M4 12H3m3.3-5.7l-.7-.7m2.8 9.9a5 5 0 117.1 0l-.5.5a3.4 3.4 0 00-1 2.4V19a2 2 0 11-4 0v-.5c0-.9-.4-1.8-1-2.4z"/></svg>推理提示</button>
       <button class="tool on" id="btn-auto" type="button" aria-pressed="true"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>自動打叉</button>
       <button class="tool" id="btn-reset" type="button"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.6m14.9 2A8 8 0 004.6 9m0 0H9m11 11v-5h-.6m0 0a8 8 0 01-15.4-2m15.4 2H15"/></svg>重來</button>
     </section>
-    <p class="hint" id="hint">點一下打叉、再點一下放橡果；按住滑過可以連續打叉</p>
+    <div class="hint" id="hint" aria-live="polite">點一下打叉、再點一下放橡果；按住滑過可以連續打叉</div>
   </main>
 
   <style>
@@ -265,7 +295,8 @@
         <div class="levels" id="levels"></div>
       </div>
       <div id="pane-free" hidden>
-        <p style="text-align:left;margin-bottom:10px">每次都是新題目，盤面越大越難。</p>
+        <p style="text-align:left;margin-bottom:10px">每次都是新題目。選「基礎練習」時只出可用唯一位置與共同排除解完的題目。</p>
+        <label style="display:block;margin-bottom:12px"><input id="basic" type="checkbox"> 基礎練習 · 不需反證、不扣心</label>
         <div class="sizes" id="sizes"></div>
       </div>
     </div>
@@ -428,20 +459,21 @@
     let puzzle = null;      // { n, reg, sol, seed }
     let game = null;        // 可存檔的遊玩狀態
     let progress = { maxLevel: 1, cleared: [] };
-    let autoX = true;
+    let autoX = true, practice = false;
 
     function newGame(mode, level, n, seed) {
       return { mode, level, n, seed, cells: Array(n * n).fill(0), hearts: MAX_HEARTS, miss: 0, hints: 0, time: 0, done: false, failed: false, history: [] };
     }
 
     function save() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ game, progress, autoX })); } catch (e) { /* 無法儲存時照常遊玩 */ }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ game, progress, autoX, practice })); } catch (e) { /* 無法儲存時照常遊玩 */ }
     }
     function load() {
       try {
         const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
         if (!s) return false;
         if (s.progress && Number.isInteger(s.progress.maxLevel)) progress = { maxLevel: Math.max(1, s.progress.maxLevel), cleared: Array.isArray(s.progress.cleared) ? s.progress.cleared : [] };
+        practice = s.practice === true;
         if (typeof s.autoX === 'boolean') autoX = s.autoX;
         const g = s.game;
         if (g && Number.isInteger(g.n) && g.n >= 5 && g.n <= 9 && Number.isInteger(g.seed) && Array.isArray(g.cells) && g.cells.length === g.n * g.n) {
@@ -516,6 +548,10 @@
     }
 
     function mistake(i) {
+      if (practice) {
+        toast('練習不扣心。試著用推理提示排除這一格。');
+        return;
+      }
       game.hearts -= 1;
       game.miss += 1;
       apply([[i, 1]], { noHistory: true });
@@ -543,22 +579,106 @@
       save();
     }
 
+    function explain(reg) {
+     const n=Math.sqrt(reg.length), ids=Array.from(reg,(_,i)=>i);
+     const row=i=>Math.floor(i/n), col=i=>i%n, pos=i=>'第'+(row(i)+1)+'橫列第'+(col(i)+1)+'格';
+     const groups=[row,col,i=>+reg[i]].flatMap((f,t)=>ids.slice(0,n).map(j=>{
+       const cells=ids.filter(i=>f(i)===j);
+       return {cells,name:t===2?'包含'+pos(cells[0])+'的區塊':'第'+(j+1)+(t?'直行':'橫列')};
+     }));
+     const peers=ids.map(i=>new Set(ids.filter(j=>i!==j&&(row(i)===row(j)||col(i)===col(j)||reg[i]===reg[j]||Math.abs(row(i)-row(j))<=1&&Math.abs(col(i)-col(j))<=1))));
+     const frames=[];
+     function walk(left,placed,trial=false) {
+       const trace=[];
+       while(true){
+         const open=groups.map(g=>({...g,options:g.cells.filter(i=>left.has(i))})).sort((a,b)=>a.options.length-b.options.length);
+         if(!open[0].options.length)return {why:open[0].name+'沒有位置可以放橡果。',trace};
+         if(placed.size===n)return null;
+         const step=(title,reason,focus,remove,add,proof=[])=>{
+           if(!trial)frames.push({title,reason,focus,remove,add,proof});
+           else trace.push(reason);
+           remove.forEach(i=>left.delete(i));
+           if(add!=null)placed.add(add);
+         };
+         const single=open.find(g=>g.options.length===1&&!placed.has(g.options[0]));
+         if(single){
+           const i=single.options[0];
+           step('唯一位置',single.name+'只剩'+pos(i)+'，必須在這裡放橡果。同列、同行、同區塊及相鄰格都可排除。',[i],[...peers[i]].filter(j=>left.has(j)),i);
+           continue;
+         }
+         let found=false;
+         for(const g of open){
+           const options=g.options;
+           const remove=[...peers[options[0]]].filter(i=>left.has(i)&&options.every(j=>peers[i].has(j)));
+           if(!remove.length)continue;
+           const line=options.every(i=>col(i)===col(options[0]))?'都在第'+(col(options[0])+1)+'直行':options.every(i=>row(i)===row(options[0]))?'都在第'+(row(options[0])+1)+'橫列':'必須選一格';
+           step('共同排除',g.name+'剩下的 '+options.length+' 格'+line+'。無論選哪格，紅叉處都會違反規則，可以一起排除。',options,remove,null);
+           if(trial)trace[trace.length-1]=g.name+'的每個候選位置都會排除'+remove.map(pos).join('、')+'。';
+           found=true;break;
+         }
+         if(found)continue;
+         if(trial)return null;
+         let best;
+         for(const i of left){
+           if(placed.has(i))continue;
+           const proof=walk(new Set([...left].filter(j=>!peers[i].has(j))),new Set([...placed,i]),true);
+           if(proof&&(!best||proof.trace.length<best.trace.length))best={i,...proof};
+         }
+         if(!best){
+           // 少數盤面需要多層反證，按剩餘候選最少的組別逐一驗證。
+           function possible(set){
+             const opts=groups.map(g=>g.cells.filter(i=>set.has(i)));
+             if(opts.some(a=>!a.length))return false;
+             const branch=opts.filter(a=>a.length>1).sort((a,b)=>a.length-b.length)[0];
+             if(!branch)return set.size===n && [...set].every(i=>[...set].every(j=>!peers[i].has(j)));
+             return branch.some(i=>possible(new Set([...set].filter(j=>j===i||(!branch.includes(j)&&!peers[i].has(j))))));
+           }
+           const g=open.find(g=>g.options.length>1);
+           const i=g.options.find(i=>!possible(new Set([...left].filter(j=>!peers[i].has(j)))));
+           step('多層反證',pos(i)+'若放橡果，逐組檢查所有剩餘組合都無法讓每列、行、區塊各有一顆。紅叉處可排除。',[],[i],null);
+           continue;
+         }
+         step('反證排除','假設橡果放在'+pos(best.i)+'，按規則繼續排除，最後會讓'+best.why+'所以這格不能放。',[],[best.i],null,best.trace);
+       }
+     }
+     const placed=new Set(),left=new Set(ids);
+     if(walk(left,placed))throw Error('盤面矛盾');
+     return frames;
+    }
+    let path = [], pending = null;
+    function clearLesson() {
+      if (!pending) return;
+      pending = null;
+      cellsEl.forEach(el => el.classList.remove('focus','reject'));
+      $('hint').replaceChildren();
+      $('hint').classList.remove('coach');
+      $('btn-hint').lastChild.textContent = '推理提示';
+    }
     function hint() {
       if (game.done || game.failed) return;
-      const n = puzzle.n;
-      const missing = [];
-      for (let r = 0; r < n; r++) { const i = r * n + puzzle.sol[r]; if (game.cells[i] !== 2) missing.push(i); }
-      if (!missing.length) return;
-      // 優先提示「選項最少」的區塊，比較像人會推出來的那一顆
-      const score = i => { const g = puzzle.reg[i]; return game.cells.filter((v, j) => puzzle.reg[j] === g && (v === 0)).length; };
-      missing.sort((a, b) => score(a) - score(b));
-      const i = missing[0];
-      game.hints += 1;
-      placeAcorn(i);
-      render([i]);
-      cellsEl[i].classList.add('hinted');
-      setTimeout(() => cellsEl[i] && cellsEl[i].classList.remove('hinted'), 1200);
-      checkWin();
+      if (pending) {
+        const {add,remove} = pending;
+        clearLesson();
+        if (add != null) placeAcorn(add);
+        else apply(remove.filter(i=>game.cells[i]===0).map(i=>[i,3]));
+        render(add != null ? [add] : []);
+        checkWin();
+        save();
+        return;
+      }
+      pending = path.find(s => s.add != null ? game.cells[s.add] !== 2 : s.remove.some(i=>game.cells[i]===0));
+      if (!pending) return;
+      game.hints++;
+      const {title,reason,focus,remove,proof,add} = pending;
+      focus.forEach(i=>cellsEl[i].classList.add('focus'));
+      if (add == null) remove.forEach(i=>cellsEl[i].classList.add('reject'));
+      const panel = $('hint');
+      panel.classList.add('coach');
+      panel.innerHTML = '<strong>'+title+'　</strong>'+reason;
+      if (focus.some(i=>game.cells[i]===1)) panel.innerHTML += '<br>綠框內的手動叉號仍是候選，請重新檢查。';
+      if (proof.length) panel.innerHTML += '<details><summary>展開推導</summary><ol>'+proof.map(t=>'<li>'+t+'</li>').join('')+'</ol></details>';
+      panel.scrollIntoView({block:'nearest'});
+      $('btn-hint').lastChild.textContent = add == null ? '套用排除' : '放入橡果';
       save();
     }
 
@@ -588,6 +708,8 @@
     let cellsEl = [];
 
     function buildBoard() {
+      clearLesson();
+      path = explain(puzzle.reg.join(''));
       const n = puzzle.n;
       gridEl.textContent = '';
       gridEl.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
@@ -629,13 +751,20 @@
     }
 
     function render(animated = []) {
+      clearLesson();
+      $('practice').setAttribute('aria-pressed', String(practice));
+      $('practice').textContent = practice ? '練習中 ∞' : '練習模式';
       for (let i = 0; i < game.cells.length; i++) renderCell(i, animated.includes(i));
       $('placed').textContent = placedCount();
       $('total').textContent = puzzle.n;
       $('title').textContent = game.mode === 'level' ? `第 ${game.level} 關` : `自選 ${puzzle.n}×${puzzle.n}`;
+      const grade = path.some(s=>s.title.includes('反證')) ? '進階反證' :
+        path.filter(s=>s.add==null).length > 3 ? '連鎖排除' : '基礎推理';
+      $('title').insertAdjacentHTML('beforeend',' <span id="grade">'+grade+'</span>');
       const h = $('hearts');
       h.innerHTML = Array.from({ length: MAX_HEARTS }, (_, k) => `<svg class="${k < game.hearts ? '' : 'lost'}" aria-hidden="true"><use href="#heart"/></svg>`).join('');
-      h.setAttribute('aria-label', `剩餘 ${game.hearts} 次機會`);
+      if (practice) h.textContent = '∞ 不扣心';
+      h.setAttribute('aria-label', practice ? '練習不扣心' : `剩餘 ${game.hearts} 次機會`);
       $('timer').textContent = fmt(game.time);
       $('btn-auto').classList.toggle('on', autoX);
       $('btn-auto').setAttribute('aria-pressed', String(autoX));
@@ -663,6 +792,7 @@
       if (!c || anyModalOpen()) return;
       e.preventDefault();
       const i = +c.dataset.i;
+      clearLesson();
       press = { id: e.pointerId, start: i, moved: false, paint: game.cells[i] === 0, step: [] };
       try { gridEl.setPointerCapture(e.pointerId); } catch (err) {}
     });
@@ -710,15 +840,21 @@
       puzzle = generatePuzzle(n, levelSeed(level));
       game = newGame('level', level, n, puzzle.seed);
       closeAll(); buildBoard(); render(); save();
-      $('hint').textContent = level === 1 ? '點一下打叉、再點一下放橡果；按住滑過可以連續打叉' : '';
+      $('hint').textContent = level === 1 ? '點一下打叉、再點一下放橡果；按住滑過可以連續打叉' : '卡住時點推理提示，先看原因，再決定是否套用。';
     }
     function startFree(n) {
       let p = null;
-      for (let k = 0; k < 5 && !p; k++) p = generatePuzzle(n, Math.floor(Math.random() * 1e9));
+      const basic = $('basic').checked;
+      for (let k=0;k<(basic ? 24 : 5) && !p;k++) {
+        const candidate = generatePuzzle(n, Math.floor(Math.random()*1e9));
+        if (candidate && (!basic || !explain(candidate.reg.join('')).some(step=>step.title.includes('反證')))) p=candidate;
+      }
+      if (!p) { toast('未找到合適題目，請再試一次'); return; }
+      if (basic) practice=true;
       puzzle = p;
       game = newGame('free', 0, n, p.seed);
       closeAll(); buildBoard(); render(); save();
-      $('hint').textContent = '';
+      $('hint').textContent = '綠框標示候選，紅叉表示可以排除。';
     }
     function restart() {
       game = newGame(game.mode, game.level, game.n, game.seed);
@@ -783,6 +919,12 @@
     $('btn-menu-close').onclick = () => closeModal('m-menu');
 
     $('btn-undo').onclick = undo;
+    $('practice').onclick = () => {
+      practice = !practice;
+      if (!practice) $('basic').checked = false;
+      render(); save();
+      toast(practice ? '練習中，放錯不扣心' : '回到一般模式，保留原有愛心');
+    };
     $('btn-hint').onclick = hint;
     $('btn-auto').onclick = () => { autoX = !autoX; render(); save(); toast(autoX ? '自動打叉：開（放橡果後自動標出不可能的格子）' : '自動打叉：關'); };
     $('btn-reset').onclick = () => {
