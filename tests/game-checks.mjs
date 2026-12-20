@@ -3,6 +3,59 @@
 const FINGERPRINTS = {"1":"13042:2000122211222134444344444","12":"205314:000022110022000002040322443332433555","30":"4160352:3300022310052231115523666522336455533655553365555","60":"02614735:0111112211111122133311243334144433344444336664453336667733666777","80":"826351704:333312200331111222331312222331342222733344244753344444733334464773334666777884666"};
 
 export default async function gameChecks({ page, vp, fail }) {
+  // 舊版持續寫入 v1 時，已升級的分頁仍應保留進度。
+  if (vp.name === 'desktop') {
+    await page.evaluate(() => {
+      tap(0);
+      localStorage.setItem('acorn_puzzle_wood_v1', JSON.stringify({ game, progress, autoX }));
+      localStorage.removeItem('acorn_puzzle_wood_v2');
+    });
+    await page.reload();
+    if (!await page.evaluate(() => game.cells[0] === 1)) fail('舊版盤面未保留');
+    await page.evaluate(() => restart());
+    // 刻意攔下跨頁通知，驗證計時及操作寫入前也能防止舊資料覆蓋。
+    const other = await page.context().newPage();
+    try {
+      await other.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+      await other.clock.install();
+      await other.addInitScript(() => {
+        window.addEventListener('storage', e => e.stopImmediatePropagation(), true);
+      });
+      await other.goto(page.url());
+      await page.evaluate(() => {
+        for (let i = 0; i < 5; i++) hint();
+        startLevel(2);
+      });
+      await other.clock.runFor(5100);
+      if (!await page.evaluate(() => JSON.parse(localStorage.getItem(STORAGE_KEY)).game.level === 2))
+        fail('計時寫入覆蓋了最新關卡');
+      await page.evaluate(() => {
+        tap(0);
+        localStorage.setItem('acorn_puzzle_wood_v1', '{}');
+      });
+      const synced = await other.evaluate(() => {
+        save();
+        return game.level === 2 && game.cells[0] === 1 && progress.cleared.includes(1);
+      });
+      if (!synced) fail('舊分頁存檔時未接續最新盤面');
+      await page.reload();
+      const kept = await page.evaluate(() =>
+        game.level === 2 && game.cells[0] === 1 && progress.maxLevel === 2 && progress.cleared.includes(1));
+      if (!kept) fail('舊分頁覆蓋了第二關及通關紀錄');
+      await other.evaluate(() => { restart(); tap(1); });
+      try {
+        await page.waitForFunction(() => game.cells[0] === 0 && game.cells[1] === 1, null, { timeout: 2500 });
+      } catch { fail('同一關的新盤面未同步'); }
+    } finally {
+      await other.close();
+    }
+    // 讓後續通關測試從尚未解鎖的第一關開始。
+    await page.evaluate(() => {
+      for (const key of [STORAGE_KEY, STORAGE_KEY + '_clock', 'acorn_puzzle_wood_v1']) localStorage.removeItem(key);
+    });
+    await page.reload();
+  }
+
   // 1. 關卡題目不得改變，且每關都是唯一解
   const r = await page.evaluate(fps => Object.keys(fps).map(L => {
     const p = generatePuzzle(levelSize(+L), levelSeed(+L));
