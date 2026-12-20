@@ -421,7 +421,9 @@
     function levelSize(level) { return LEVEL_SIZES.find(([max]) => level <= max)[1]; }
     function levelSeed(level) { return 100000 + level * 7919; }
     const MAX_HEARTS = 3;
-    const STORAGE_KEY = 'acorn_puzzle_wood_v1';
+    const LEGACY_KEY = 'acorn_puzzle_wood_v1';
+    const STORAGE_KEY = 'acorn_puzzle_wood_v2';
+    const CLOCK_KEY = STORAGE_KEY + '_clock';
     const REGION_COLORS = ['#e8c88f', '#c97b5f', '#a9bb72', '#8fb3bd', '#a5795a', '#b8a7c9', '#dcae4a', '#dea0a0', '#76a273'];
 
     /* ---------- 狀態 ---------- */
@@ -429,17 +431,27 @@
     let game = null;        // 可存檔的遊玩狀態
     let progress = { maxLevel: 1, cleared: [] };
     let autoX = true;
+    let lastSave = null;
+    let saveId = null;
 
     function newGame(mode, level, n, seed) {
       return { mode, level, n, seed, cells: Array(n * n).fill(0), hearts: MAX_HEARTS, miss: 0, hints: 0, time: 0, done: false, failed: false, history: [] };
     }
 
     function save() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ game, progress, autoX })); } catch (e) { /* 無法儲存時照常遊玩 */ }
-    }
-    function load() {
+      // 背景分頁可能尚未收到 storage 事件，寫入前再核對一次。
+      if (resume()) return;
       try {
-        const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const id = Date.now() + '-' + Math.random();
+        const raw = JSON.stringify({ game, progress, autoX, saveId: id });
+        localStorage.setItem(STORAGE_KEY, raw);
+        lastSave = raw;
+        saveId = id;
+      } catch (e) { /* 無法儲存時照常遊玩 */ }
+    }
+    function load(raw) {
+      try {
+        const s = JSON.parse(raw);
         if (!s) return false;
         if (s.progress && Number.isInteger(s.progress.maxLevel)) progress = { maxLevel: Math.max(1, s.progress.maxLevel), cleared: Array.isArray(s.progress.cleared) ? s.progress.cleared : [] };
         if (typeof s.autoX === 'boolean') autoX = s.autoX;
@@ -449,10 +461,40 @@
           if (!p) return false;
           puzzle = p;
           game = Object.assign(newGame(g.mode, g.level, g.n, g.seed), g);
+          lastSave = raw;
+          saveId = s.saveId || null;
           return true;
         }
       } catch (e) {}
       return false;
+    }
+
+    // 計時只寫獨立紀錄。過期的計時不能覆蓋新盤面，也不能套用到重來後的新局。
+    function syncClock(write = false) {
+      try {
+        const clock = JSON.parse(localStorage.getItem(CLOCK_KEY));
+        if (clock && clock.saveId === saveId && Number.isInteger(clock.time)) {
+          game.time = Math.max(game.time, clock.time);
+        }
+        if (write) localStorage.setItem(CLOCK_KEY, JSON.stringify({ saveId, time: game.time }));
+      } catch (e) { /* 計時紀錄無法讀寫時仍可遊玩 */ }
+    }
+
+    function resume(notify = true) {
+      let raw;
+      try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { return false; }
+      if (!raw || raw === lastSave || !load(raw)) return false;
+      press = null;
+      confirmAction = null;
+      closeAll();
+      syncClock();
+      buildBoard(); render();
+      $('hint').textContent = game.level === 1 && !game.cells.some(Boolean)
+        ? '點一下打叉、再點一下放橡果；按住滑過可以連續打叉' : '';
+      if (game.failed) openModal('m-fail');
+      if (game.done) showWin();
+      if (notify) toast('已接續其他分頁的最新進度');
+      return true;
     }
 
     /* ---------- 規則 ---------- */
@@ -527,8 +569,8 @@
       try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
       if (game.hearts <= 0) {
         game.failed = true;
-        save();
-        setTimeout(() => openModal('m-fail'), 600);
+        const failed = game;
+        setTimeout(() => { if (game === failed) openModal('m-fail'); }, 600);
       } else {
         toast(`這裡不是答案，還有 ${game.hearts} 次機會`);
       }
@@ -570,14 +612,18 @@
         if (!progress.cleared.includes(game.level)) progress.cleared.push(game.level);
         progress.maxLevel = Math.max(progress.maxLevel, game.level + 1);
       }
-      save();
+      const won = game;
       document.getElementById('board-wrap').classList.add('won');
+      setTimeout(() => { if (game === won) showWin(); }, 900);
+    }
+
+    function showWin() {
       $('win-time').textContent = fmt(game.time);
       $('win-miss').textContent = game.miss;
       $('win-hint').textContent = game.hints;
       $('win-sub').textContent = game.mode === 'level' ? `第 ${game.level} 關・${puzzle.n}×${puzzle.n}` : `自選 ${puzzle.n}×${puzzle.n}`;
       $('btn-next').textContent = game.mode === 'level' ? '下一關' : `再來一題 ${puzzle.n}×${puzzle.n}`;
-      setTimeout(() => openModal('m-win'), 900);
+      openModal('m-win');
     }
 
     /* =========================================================================
@@ -693,8 +739,8 @@
     setInterval(() => {
       if (!game || game.done || game.failed || document.hidden || anyModalOpen()) return;
       game.time += 1;
+      if (game.time % 5 === 0 && !resume()) syncClock(true);
       $('timer').textContent = fmt(game.time);
-      if (game.time % 5 === 0) save();
     }, 1000);
 
     /* =========================================================================
@@ -802,13 +848,25 @@
     }
 
     /* ---------- 啟動 ---------- */
-    if (load()) {
-      buildBoard(); render();
-      if (game.failed) setTimeout(() => openModal('m-fail'), 300);
-      else if (game.cells.some(v => v !== 0)) $('hint').textContent = '';
-    } else {
-      startLevel(progress.maxLevel || 1);
+    function refreshSave() {
+      if (!resume()) {
+        syncClock();
+        $('timer').textContent = fmt(game.time);
+      }
     }
+    window.addEventListener('storage', e => {
+      if (e.key === STORAGE_KEY || e.key === CLOCK_KEY) refreshSave();
+    });
+    window.addEventListener('pageshow', refreshSave);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSave(); });
+    // 舊版分頁仍會每五秒寫入整盤。只在首次升級時讀取舊檔，保留原檔。
+    try {
+      if (localStorage.getItem(STORAGE_KEY) === null) {
+        const legacy = localStorage.getItem(LEGACY_KEY);
+        if (legacy) localStorage.setItem(STORAGE_KEY, legacy);
+      }
+    } catch (e) { /* 儲存空間停用時仍可遊玩 */ }
+    if (!resume(false)) startLevel(progress.maxLevel || 1);
   </script>
 </body>
 </html>
