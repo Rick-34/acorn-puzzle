@@ -34,6 +34,35 @@ export default async function gameChecks({ page, vp, fail }) {
   if (box.sq > 1.5) fail(`格子不是正方形（差 ${box.sq.toFixed(1)}px）`);
   if (box.tb > box.h + 1) fail(`工具列超出畫面高度（${Math.round(box.tb)} > ${box.h}）`);
 
+  // 滑動即使從非空格出發或回到起點，也不能觸發單點。
+  await page.evaluate(() => startLevel(1));
+  const at = async i => {
+    const b = await page.locator(`.cell[data-i="${i}"]`).boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const drag = async (from, ...to) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    for (const point of to) await page.mouse.move(...point, { steps: 6 });
+    await page.mouse.up();
+  };
+  const [a, b, c] = await Promise.all([0, 1, 2].map(at));
+  await page.mouse.click(...a);
+  await drag(a, c, a);
+  await drag(a, [a[0], a[1] - 60]);
+  if (!await page.evaluate(() => game.hearts === 3 && game.history.length === 1 && game.cells[0] === 1))
+    fail('從手動叉號滑動被當成落子');
+  await page.evaluate(() => undo());
+  await drag(a, c);
+  if (!await page.evaluate(() => game.cells.slice(0, 3).every(v => v === 1))) fail('連續打叉失效');
+  await page.evaluate(() => undo());
+  if (!await page.evaluate(() => game.cells.every(v => v === 0))) fail('整段滑動應能一次復原');
+  await page.mouse.click(...b, { clickCount: 2 });
+  await drag(b, c);
+  await drag(a, c);
+  if (!await page.evaluate(() => game.cells[1] === 2 && game.cells[0] === 3 && game.hearts === 3))
+    fail('滑動改變了橡果或自動叉號');
+
   // 4. 操作：點一下打叉、再點放橡果；放錯扣愛心
   await page.evaluate(() => startLevel(1));
   const ans = await page.evaluate(() => puzzle.sol[0]);

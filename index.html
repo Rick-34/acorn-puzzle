@@ -667,12 +667,13 @@
       try { gridEl.setPointerCapture(e.pointerId); } catch (err) {}
     });
     gridEl.addEventListener('pointermove', e => {
-      if (!press || e.pointerId !== press.id || !press.paint || game.done || game.failed) return;
+      if (!press || e.pointerId !== press.id || game.done || game.failed) return;
       const i = cellAt(e.clientX, e.clientY);
-      if (i < 0 || (i === press.start && !press.moved)) return;
-      if (!press.moved) {
-        press.moved = true;
-        if (game.cells[press.start] === 0) { press.step.push([press.start, 0]); game.cells[press.start] = 1; renderCell(press.start); }
+      // 離開起點就取消單點，與起點能否連續打叉無關。
+      if (i !== press.start) press.moved = true;
+      if (!press.paint || !press.moved || i < 0 || i === press.start) return;
+      if (!press.step.length) {
+        press.step.push([press.start, 0]); game.cells[press.start] = 1; renderCell(press.start);
       }
       if (game.cells[i] === 0) { press.step.push([i, 0]); game.cells[i] = 1; renderCell(i); }
     });
@@ -681,7 +682,7 @@
       const p = press; press = null;
       if (p.moved) {
         if (p.step.length) { game.history.push(p.step); save(); }
-      } else if (e.type === 'pointerup') {
+      } else if (e.type === 'pointerup' && cellAt(e.clientX, e.clientY) === p.start) {
         tap(p.start);
       }
     }
