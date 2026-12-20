@@ -20,6 +20,37 @@ export default async function gameChecks({ page, vp, fail }) {
   }));
   free.forEach((ok, k) => { if (!ok) fail(`${k + 5}×${k + 5} 出題失敗或非唯一解`); });
 
+  // 驗證實際渲染的配色、紋理及其穩定性，不依賴洗牌的實作細節。
+  const styles = await page.evaluate(() => {
+    const read = () => cellsEl.map(el => [
+      el.style.getPropertyValue('--rc'), el.className.match(/\bp\d+\b/)[0]
+    ].join('/'));
+    const issues = [];
+    const samples = [];
+    for (const level of [1, 2, 3, 4, 5, 12, 30, 60, 80]) {
+      startLevel(level);
+      const painted = read();
+      const byRow = puzzle.sol.map((col, row) => painted[row * puzzle.n + col]);
+      if (new Set(byRow.map(s => s.split('/')[0])).size !== puzzle.n ||
+          painted.some((s, i) => s !== byRow[puzzle.reg[i]])) issues.push('區塊顏色或紋理不一致');
+      if (puzzle.n === 5) samples.push(byRow);
+      restart();
+      if (painted.join() !== read().join()) issues.push('重來後樣式不同');
+    }
+    for (let row = 0; row < 5; row++) {
+      for (const part of [0, 1]) {
+        if (new Set(samples.map(s => s[row].split('/')[part])).size === 1)
+          issues.push(`第 ${row + 1} 列答案的${part ? '紋理' : '顏色'}跨題固定`);
+      }
+    }
+    return { issues, last: read() };
+  });
+  styles.issues.forEach(fail);
+  await page.reload();
+  const stable = await page.evaluate(expected => cellsEl.every((el, i) =>
+    el.style.getPropertyValue('--rc') + '/' + el.className.match(/\bp\d+\b/)[0] === expected[i]), styles.last);
+  if (!stable) fail('續玩同題時配色或紋理改變');
+
   // 3. 盤面完整在畫面內、格子為正方形
   await page.evaluate(() => startLevel(80));   // 9×9 最大盤
   const box = await page.evaluate(() => {
