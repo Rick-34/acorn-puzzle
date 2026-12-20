@@ -587,8 +587,20 @@
     const gridEl = $('grid');
     let cellsEl = [];
 
+    // 區塊編號源自解答的列。顯示用獨立亂數序列，讓同題配色固定且不影響出題。
+    function regionPalette(n, seed) {
+      const rnd = mulberry32(seed ^ 0x50414c45);
+      const palette = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [palette[i], palette[j]] = [palette[j], palette[i]];
+      }
+      return palette;
+    }
+
     function buildBoard() {
       const n = puzzle.n;
+      const palette = regionPalette(n, puzzle.seed);
       gridEl.textContent = '';
       gridEl.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
       gridEl.style.gridTemplateRows = `repeat(${n}, minmax(0, 1fr))`;
@@ -596,8 +608,9 @@
       for (let i = 0; i < n * n; i++) {
         const r = Math.floor(i / n), c = i % n, g = puzzle.reg[i];
         const d = document.createElement('div');
-        d.className = `cell p${g % 6}`;
-        d.style.setProperty('--rc', REGION_COLORS[g]);
+        const style = palette[g];
+        d.className = `cell p${style % 6}`;
+        d.style.setProperty('--rc', REGION_COLORS[style]);
         if (r === 0 || puzzle.reg[i - n] !== g) d.classList.add('bt');
         if (c === 0 || puzzle.reg[i - 1] !== g) d.classList.add('bl');
         if (c === n - 1 || puzzle.reg[i + 1] !== g) d.classList.add('br');
