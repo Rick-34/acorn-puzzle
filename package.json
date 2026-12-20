@@ -1,0 +1,12 @@
+{
+  "name": "acorn-puzzle",
+  "private": true,
+  "type": "module",
+  "description": "開發用測試工具；遊戲本體為 index.html，不需建置",
+  "scripts": {
+    "test": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

@@ -1,0 +1,45 @@
+name: AI 改善任務
+description: 開給 Claude／Codex 的改善或修正任務（由 Rick 開立）
+title: "[任務] "
+labels: ["ai-task"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目標
+      description: 要解決什麼問題，或想達成什麼體驗。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 驗收條件
+      description: 怎樣算完成。盡量寫成可以驗證的條件。
+      placeholder: |
+        - [ ] iPad 直向可以看到並點擊「開始」
+        - [ ] npm test 全部 PASS
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 範圍限制
+      description: 不可以動的地方、不想要的做法。
+  - type: dropdown
+    id: assignee
+    attributes:
+      label: 指派給
+      options:
+        - 誰先認領都可以
+        - Claude
+        - Codex
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 優先度
+      options:
+        - 一般
+        - 高
+        - 低
